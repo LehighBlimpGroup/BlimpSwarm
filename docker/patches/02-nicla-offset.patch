@@ -1,0 +1,13 @@
+diff --git a/examples/MultiRobotBicopter/MultiRobotBicopter.ino b/examples/MultiRobotBicopter/MultiRobotBicopter.ino
+index ffdebb5..ded8ee7 100644
+--- a/examples/MultiRobotBicopter/MultiRobotBicopter.ino
++++ b/examples/MultiRobotBicopter/MultiRobotBicopter.ino
+@@ -39,7 +39,7 @@ float senses[myRobot->MAX_SENSORS];
+ 
+ const int TIME_STEP_MICRO = 4000;
+ 
+-int niclaOffset = 11;
++int niclaOffset = NICLA_OFFSET;
+ int dt = 1000;
+ unsigned long clockTime;
+ unsigned long printTime;
