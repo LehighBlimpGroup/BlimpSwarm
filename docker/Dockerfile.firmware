@@ -1,0 +1,49 @@
+# BlimpSwarm firmware: compile check of every example sketch for the XIAO ESP32S3.
+# No board is needed. This only shows that the firmware compiles.
+#
+# Build (from the repository root; the ESP32 toolchain is a download of about 1 GB):
+#   docker build -f docker/Dockerfile.firmware -t blimpswarm:firmware .
+# Run (prints one line per sketch, then "[firmware] RESULT: PASS|FAIL"):
+#   docker run --rm blimpswarm:firmware
+#
+# Arduino core: 2.0.x is needed. src/comm/LLC_ESPNow.h uses the ESP-NOW receive callback
+# (const uint8_t *mac, const uint8_t *data, int len), which core 3.x changed.
+FROM debian:bookworm-slim
+
+ARG ARDUINO_CLI_VERSION=1.1.1
+ARG ESP32_CORE_VERSION=2.0.17
+ENV ESP32_INDEX=https://espressif.github.io/arduino-esp32/package_esp32_index.json \
+    ARDUINO_NETWORK_CONNECTION_TIMEOUT=3600s
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl python3 python3-serial \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL --retry 10 --retry-all-errors \
+        "https://github.com/arduino/arduino-cli/releases/download/v${ARDUINO_CLI_VERSION}/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz" \
+      -o /opt/arduino-cli.tar.gz \
+    && tar -xzf /opt/arduino-cli.tar.gz -C /usr/local/bin arduino-cli \
+    && rm /opt/arduino-cli.tar.gz \
+    && useradd -m -s /bin/bash blimp
+
+USER blimp
+RUN arduino-cli config init \
+    && for i in 1 2 3 4 5; do arduino-cli core update-index --additional-urls "$ESP32_INDEX" && break; sleep 5; done
+
+# Downloads are kept between the attempts, so a dropped connection resumes with the next tool.
+RUN for i in 1 2 3 4 5 6 7 8; do \
+        arduino-cli core install "esp32:esp32@${ESP32_CORE_VERSION}" --additional-urls "$ESP32_INDEX" && break; sleep 10; \
+    done; \
+    arduino-cli core list | grep -q esp32 \
+    && rm -rf /home/blimp/.arduino15/staging/packages
+
+# None of these is named in the README or docs/, nor in library.properties (no "depends=").
+RUN for i in 1 2 3 4 5; do \
+        arduino-cli lib update-index \
+        && arduino-cli lib install "ESP32Servo@1.2.1" "IBusBM@1.1.4" \
+             "Adafruit BMP3XX Library@2.1.5" "SparkFun BNO08x Cortex Based IMU@1.0.6" && break; sleep 5; \
+    done; \
+    arduino-cli lib list | grep -q SparkFun
+
+COPY --chown=blimp:blimp . /home/blimp/BlimpSwarm
+CMD ["bash", "/home/blimp/BlimpSwarm/docker/compile_sketches.sh"]
